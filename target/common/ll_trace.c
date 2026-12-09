@@ -68,8 +68,10 @@ void ll_trace(uint16_t kind, const char *name, int64_t a, int64_t b)
 #if defined(__QNXNTO__)
     /* Mirror into the kernel trace so tracelogger captures line up. */
     char s[96];
-    snprintf(s, sizeof(s), "ll %s %s %lld %lld", ll_ev_kind_name(kind),
-             name ? name : "-", (long long)a, (long long)b);
+    /* "ll <kind> <name> <a> <b> <prio>": the host parser (traceprinter.py)
+     * relies on this exact shape */
+    snprintf(s, sizeof(s), "ll %s %s %lld %lld %d", ll_ev_kind_name(kind),
+             name && *name ? name : "-", (long long)a, (long long)b, (int)e->prio);
     TraceEvent(_NTO_TRACE_INSERTUSRSTREVENT, 100 + kind, s);
 #endif
 }
