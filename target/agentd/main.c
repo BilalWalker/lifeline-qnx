@@ -117,7 +117,7 @@ static int sb_file(sb_t *b, const char *path, size_t max)
     while (b->len && (b->p[b->len - 1] == '\n' || b->p[b->len - 1] == '\r'))
         b->len--;
     b->p[b->len] = '\0';
-    return 0;
+    return total ? 0 : -1; /* an empty file is not JSON */
 }
 
 /* ------------------------------------------------------- request parsing */
@@ -472,11 +472,17 @@ static void op_incidents(sb_t *b)
                 continue;
             char path[600];
             snprintf(path, sizeof(path), "%s/%s", dir, de->d_name);
+            /* skip a file we cannot read or that is empty, rather than
+             * break the whole reply */
+            size_t mark = b->len;
             if (!first)
                 sb_printf(b, ",");
+            if (sb_file(b, path, 64 * 1024) == -1) {
+                b->len = mark;
+                b->p[mark] = '\0';
+                continue;
+            }
             first = 0;
-            if (sb_file(b, path, 64 * 1024) == -1)
-                sb_printf(b, "null");
         }
         closedir(d);
     }
