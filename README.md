@@ -7,6 +7,8 @@ debugs the live target over MCP.**
 > QNX already makes crashes survivable. Lifeline goes after the failure that
 > is harder to see: the control loop that is *late*.
 
+![Lifeline dashboard on QNX 8.0: the dose loop meets its 2 ms contract, then priority inheritance is switched off and every cycle that collides with telemetry's burst takes about 7 ms](docs/img/dashboard-inversion.png)
+
 A crash is loud: the process dies, the guardian restarts it in ~20 ms, the
 dose controller resumes from its checkpoint. Lateness is quiet. A 100 Hz
 insulin or heparin loop that sometimes takes 7 ms instead of 1 ms still
@@ -42,6 +44,10 @@ Lifeline makes timing a first-class, checked property of the system:
    latency against its contract in real time with fault-injection buttons;
    `lifeline check capture.jsonl` fails a CI build when a recorded run breaks
    a contract.
+
+![Clicking an incident runs the analyzer on its flight-recorder window: it names the priority inversion, shows the worst cycle step by step and offers the fix](docs/img/dashboard-investigation.png)
+
+Both screenshots are from the dashboard running against QNX 8.0 in a VM.
 
 ## The system
 
