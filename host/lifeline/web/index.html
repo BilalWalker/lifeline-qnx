@@ -113,14 +113,16 @@ function fit(c) {
 
 function drawLatency() {
   const [g, w, h] = fit($("lat")); g.clearRect(0, 0, w, h);
-  const pad = 44, ymax = Math.max(budget * 2, ...cycles.map(c => c[2])) * 1.05;
+  /* cap at 6x the budget so one long outlier (e.g. a driver restart) does
+     not flatten the rest; clipped bars get a marker */
+  const pad = 44, cap = budget * 6, ymax = Math.min(cap, Math.max(budget * 2, ...cycles.map(c => c[2]))) * 1.05;
   const y = v => h - 18 - (v / ymax) * (h - 28);
   g.font = "11px ui-monospace, Consolas, monospace"; g.fillStyle = "#7d8a9a"; g.strokeStyle = "#1f2a37";
   for (let v = 0; v <= ymax; v += ymax > 8000 ? 2000 : 1000) { g.beginPath(); g.moveTo(pad, y(v)); g.lineTo(w, y(v)); g.stroke(); g.fillText((v / 1000) + " ms", 4, y(v) + 4); }
   g.strokeStyle = "#ff4d5e"; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(pad, y(budget)); g.lineTo(w, y(budget)); g.stroke(); g.setLineDash([]);
   g.fillStyle = "#ff4d5e"; g.fillText("contract", w - 56, y(budget) - 5);
   const bw = (w - pad) / WINDOW;
-  cycles.forEach((c, i) => { const late = c[2] > budget; g.fillStyle = late ? "#ff4d5e" : "#2fbf71"; const x = pad + (WINDOW - cycles.length + i) * bw; g.fillRect(x, y(c[2]), Math.max(1, bw), h - 18 - y(c[2])); });
+  cycles.forEach((c, i) => { const late = c[2] > budget; g.fillStyle = late ? "#ff4d5e" : "#2fbf71"; const x = pad + (WINDOW - cycles.length + i) * bw; const v = Math.min(c[2], ymax); g.fillRect(x, y(v), Math.max(1, bw), h - 18 - y(v)); if (c[2] > ymax) { g.fillStyle = "#ffd166"; g.fillRect(x - 1, y(ymax), Math.max(3, bw + 2), 3); } });
 }
 
 function drawFlow() {
