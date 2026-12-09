@@ -52,7 +52,10 @@ static int periodic_init(void)
     if (coid == -1)
         return -1;
     struct sigevent ev;
-    SIGEV_PULSE_INIT(&ev, coid, SIGEV_PULSE_PRIO_INHERIT, _PULSE_CODE_MINAVAIL, 0);
+    /* Explicit priority: receiving a pulse floats the thread to the pulse's
+     * priority, and an inherited one was observed at 55-60 on QNX 8.0, which
+     * would make the dose loop outrank the integrator and the guardian. */
+    SIGEV_PULSE_INIT(&ev, coid, LL_PRIO_DOSER, _PULSE_CODE_MINAVAIL, 0);
     timer_t tid;
     if (timer_create(CLOCK_MONOTONIC, &ev, &tid) == -1)
         return -1;
