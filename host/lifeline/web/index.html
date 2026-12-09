@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lifeline — live</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121821; --line: #1f2a37; --text: #d7dee8; --dim: #7d8a9a;
+    --ok: #2fbf71; --bad: #ff4d5e; --warn: #f5b942; --accent: #4cc2ff; --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .14em; }
+  header h1 span { color: var(--bad); }
+  .meta { color: var(--dim); font-size: 13px; }
+  .pill { margin-left: auto; padding: 6px 14px; border-radius: 999px; font-weight: 700; letter-spacing: .05em; }
+  .pill.ok { background: #12351f; color: var(--ok); }
+  .pill.bad { background: #3d1218; color: var(--bad); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  main { display: grid; grid-template-columns: 1fr 360px; gap: 14px; padding: 14px 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .panel h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); font-weight: 600; }
+  .vitals { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .vital .v { font: 600 26px var(--mono); }
+  .vital .u { color: var(--dim); font-size: 12px; margin-left: 4px; }
+  .vital .l { color: var(--dim); font-size: 12px; }
+  canvas { width: 100%; display: block; }
+  .stats { display: flex; gap: 18px; font: 12px var(--mono); color: var(--dim); margin-top: 6px; }
+  .stats b { color: var(--text); font-weight: 600; }
+  .left { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .right { display: flex; flex-direction: column; gap: 14px; }
+  table { width: 100%; border-collapse: collapse; font: 12px var(--mono); }
+  td, th { padding: 4px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 500; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .dim { color: var(--dim); }
+  .comp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 12px var(--mono); }
+  .card .n { font: 600 14px system-ui; display: flex; justify-content: space-between; }
+  .card.down { border-color: var(--bad); }
+  .faults { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button { background: #1a2330; color: var(--text); border: 1px solid #2a3949; border-radius: 7px; padding: 8px 10px; font: 600 12px system-ui; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.danger { border-color: #5b2430; }
+  button.fix { border-color: #1f5a3a; color: var(--ok); }
+  .incidents { max-height: 220px; overflow: auto; }
+  .inc { display: flex; justify-content: space-between; padding: 6px 4px; border-bottom: 1px solid var(--line); cursor: pointer; font: 12px var(--mono); }
+  .inc:hover { background: #18212d; }
+  pre { margin: 0; white-space: pre-wrap; font: 12px/1.5 var(--mono); max-height: 520px; overflow: auto; }
+  #analysis .actions { display: flex; gap: 8px; margin: 10px 0; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1a2330; border: 1px solid var(--accent); padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; font: 12px var(--mono); }
+  .toast.show { opacity: 1; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } .vitals { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>LIFE<span>LINE</span></h1>
+  <div class="meta" id="meta">connecting…</div>
+  <div class="pill ok" id="pill">—</div>
+</header>
+<main>
+  <div class="left">
+    <div class="panel vitals" id="vitals"></div>
+    <div class="panel">
+      <h2>Dose-cycle latency · last 10 s · budget <span id="budget">2000</span> µs</h2>
+      <canvas id="lat" data-h="230"></canvas>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="panel">
+      <h2>Flow vs prescribed (ml/h)</h2>
+      <canvas id="flow" data-h="110"></canvas>
+    </div>
+    <div class="panel" id="analysis" hidden>
+      <h2 id="atitle">Investigation</h2>
+      <div class="actions" id="aactions"></div>
+      <pre id="atext"></pre>
+    </div>
+  </div>
+  <div class="right">
+    <div class="panel"><h2>Timing contracts</h2><table id="contracts"></table></div>
+    <div class="panel"><h2>Components (QNX processes)</h2><div class="comp" id="comps"></div></div>
+    <div class="panel"><h2>Fault injection</h2>
+      <div class="faults">
+        <button class="danger" data-a="crash" data-c="doser">kill -9 doser</button>
+        <button class="danger" data-a="hang" data-c="sensor">hang sensor</button>
+        <button class="danger" data-a="inversion">fixed-priority channel</button>
+        <button class="fix" data-a="fix_inversion">restore inheritance</button>
+        <button class="danger" data-a="occlusion">occlude line</button>
+        <button class="fix" data-a="clear_occlusion">clear occlusion</button>
+      </div>
+    </div>
+    <div class="panel"><h2>Incidents · click to investigate</h2><div class="incidents" id="incs"><div class="dim">none</div></div></div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+const WINDOW = 1000;                 // cycles kept (10 s at 100 Hz)
+let cycles = [], budget = 2000, lastIncidents = -1, prescribed = 120;
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3500); }
+
+function fit(c) {
+  const r = devicePixelRatio || 1, h = +c.dataset.h, w = c.clientWidth;
+  c.style.height = h + "px";
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const g = c.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); return [g, w, h];
+}
+
+function drawLatency() {
+  const [g, w, h] = fit($("lat")); g.clearRect(0, 0, w, h);
+  const pad = 44, ymax = Math.max(budget * 2, ...cycles.map(c => c[2])) * 1.05;
+  const y = v => h - 18 - (v / ymax) * (h - 28);
+  g.font = "11px ui-monospace, Consolas, monospace"; g.fillStyle = "#7d8a9a"; g.strokeStyle = "#1f2a37";
+  for (let v = 0; v <= ymax; v += ymax > 8000 ? 2000 : 1000) { g.beginPath(); g.moveTo(pad, y(v)); g.lineTo(w, y(v)); g.stroke(); g.fillText((v / 1000) + " ms", 4, y(v) + 4); }
+  g.strokeStyle = "#ff4d5e"; g.setLineDash([6, 4]); g.beginPath(); g.moveTo(pad, y(budget)); g.lineTo(w, y(budget)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = "#ff4d5e"; g.fillText("contract", w - 56, y(budget) - 5);
+  const bw = (w - pad) / WINDOW;
+  cycles.forEach((c, i) => { const late = c[2] > budget; g.fillStyle = late ? "#ff4d5e" : "#2fbf71"; const x = pad + (WINDOW - cycles.length + i) * bw; g.fillRect(x, y(c[2]), Math.max(1, bw), h - 18 - y(c[2])); });
+}
+
+function drawFlow() {
+  const [g, w, h] = fit($("flow")); g.clearRect(0, 0, w, h);
+  const pad = 44, vals = cycles.map(c => c[5]), ymax = Math.max(prescribed * 1.5, ...vals), y = v => h - 8 - (v / ymax) * (h - 16);
+  g.font = "11px ui-monospace, Consolas, monospace"; g.fillStyle = "#7d8a9a"; g.fillText(Math.round(ymax), 4, 12); g.fillText("0", 4, h - 8);
+  g.strokeStyle = "#4cc2ff55"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(pad, y(prescribed)); g.lineTo(w, y(prescribed)); g.stroke(); g.setLineDash([]);
+  const bw = (w - pad) / WINDOW; g.strokeStyle = "#4cc2ff"; g.lineWidth = 1.5; g.beginPath();
+  vals.forEach((v, i) => { const x = pad + (WINDOW - vals.length + i) * bw; i ? g.lineTo(x, y(v)) : g.moveTo(x, y(v)); }); g.stroke(); g.lineWidth = 1;
+}
+
+function vital(label, v, unit, cls = "") { return `<div class="vital"><div class="l">${label}</div><span class="v ${cls}">${v}</span><span class="u">${unit}</span></div>`; }
+
+function render(ov) {
+  const p = ov.pump, cfg = ov.config; prescribed = p.prescribed_ml_h;
+  $("meta").textContent = `${ov.platform} · v${ov.version} · up ${Math.round(ov.uptime_s)} s · priority inheritance ${cfg.fixed_priority ? "OFF" : "on"}`;
+  const kOk = ov.contracts.every(k => k.ok), late = (ov.last_1s || {}).latency_max_us > budget;
+  const pill = $("pill"); const bad = !kOk || late || p.alarm;
+  pill.className = "pill " + (bad ? "bad" : "ok");
+  pill.textContent = p.alarm === 1 ? "OCCLUSION ALARM" : p.alarm === 2 ? "FAIL-SAFE STOP" : bad ? "TIMING CONTRACT BROKEN" : "ALL CONTRACTS MET";
+  const alarm = ["none", "OCCLUSION", "FAIL-SAFE"][p.alarm] || "?";
+  $("vitals").innerHTML = vital("pump rate", p.rate_ml_h.toFixed(1), "ml/h") + vital("flow", p.flow_ml_h.toFixed(1), "ml/h") +
+    vital("line pressure", p.pressure_kpa.toFixed(1), "kPa", p.pressure_kpa > 60 ? "bad" : "") + vital("delivered", p.delivered_ml.toFixed(3), "ml") +
+    vital("alarm", alarm, "", p.alarm ? "bad" : "ok");
+  const kc = ov.contracts.find(k => k.name === "dose_cycle"); if (kc) { budget = kc.limit_us; $("budget").textContent = budget; }
+  $("contracts").innerHTML = "<tr><th></th><th>contract</th><th>limit</th><th>worst</th><th>viol.</th></tr>" + ov.contracts.map(k =>
+    `<tr><td class="${k.ok ? "ok" : "bad"}">${k.ok ? "PASS" : "FAIL"}</td><td>${k.name}</td><td>${k.limit_us}</td><td>${k.worst_us}</td><td>${k.violations}</td></tr>`).join("");
+  $("comps").innerHTML = ov.components.map(c => `<div class="card ${c.state === "running" ? "" : "down"}"><div class="n">${c.name}<span class="${c.state === "running" ? "ok" : "bad"}">●</span></div>
+    pid ${c.pid} · prio ${c.prio}<br>restarts ${c.restarts} · hangs ${c.hangs}<br><span class="dim">hb ${Math.round(c.heartbeat_age_ms)} ms ago</span></div>`).join("");
+  const s = ov.last_1s;
+  if (s) $("stats").innerHTML = `<span>p50 <b>${s.latency_p50_us}</b> µs</span><span>p99 <b>${s.latency_p99_us}</b> µs</span><span>max <b class="${s.latency_max_us > budget ? "bad" : ""}">${s.latency_max_us}</b> µs</span><span>jitter <b>${s.jitter_max_us}</b> µs</span><span>${s.cycles} cycles/s</span>`;
+  if (ov.incidents_total !== lastIncidents) { if (lastIncidents >= 0 && ov.incidents_total > lastIncidents) toast("⚠ " + ov.last_incident + " recorded — click it to investigate"); lastIncidents = ov.incidents_total; loadIncidents(); }
+}
+
+async function loadIncidents() {
+  const incs = await (await fetch("/api/incidents")).json(); if (!Array.isArray(incs) || !incs.length) return;
+  $("incs").innerHTML = incs.map(i => `<div class="inc" data-id="${i.id}"><span class="bad">${i.id}</span><span>${i.contract}</span><span>${i.measured_us} µs</span><span class="dim">inh ${i.config.fixed_priority ? "off" : "on"}</span></div>`).join("");
+}
+
+async function investigate(id) {
+  $("analysis").hidden = false; $("atitle").textContent = "Investigating " + id + "…"; $("atext").textContent = ""; $("aactions").innerHTML = "";
+  const r = await (await fetch("/api/investigate?id=" + id)).json();
+  if (r.error) { $("atext").textContent = r.error; return; }
+  $("atitle").textContent = `${id} · ${r.incident.contract} · ${r.incident.measured_us} µs > ${r.incident.limit_us} µs`;
+  $("atext").textContent = r.text;
+  const fixes = (r.analysis.findings[0] || {}).fixes || [];
+  fixes.filter(f => f.action === "set").forEach(f => { const b = document.createElement("button"); b.className = "fix"; b.textContent = `apply fix: ${f.key} = ${f.value}`;
+    b.onclick = () => act(f.key === "fixed_priority" && !f.value ? "fix_inversion" : null, f); $("aactions").appendChild(b); });
+  const rep = document.createElement("button"); rep.textContent = "copy post-mortem (markdown)"; rep.onclick = () => { navigator.clipboard.writeText(r.report); toast("post-mortem copied"); }; $("aactions").appendChild(rep);
+  $("analysis").scrollIntoView({ behavior: "smooth" });
+}
+
+async function act(action, fix, comp) {
+  if (!action) { toast("only whitelisted fixes can be applied from here"); return; }
+  const r = await (await fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, comp }) })).json();
+  toast(r.result || r.error);
+}
+
+document.querySelectorAll(".faults button").forEach(b => b.onclick = () => act(b.dataset.a, null, b.dataset.c));
+$("incs").onclick = e => { const d = e.target.closest(".inc"); if (d) investigate(d.dataset.id); };
+
+const es = new EventSource("/events");
+es.onmessage = e => {
+  const m = JSON.parse(e.data);
+  if (m.error) { $("meta").textContent = "target unreachable: " + m.error; $("pill").className = "pill bad"; $("pill").textContent = "NO TARGET"; return; }
+  if (m.cycles.length && cycles.length && m.cycles[0][0] < cycles[cycles.length - 1][0] - 5) cycles = []; // doser restarted from scratch
+  cycles = cycles.concat(m.cycles).slice(-WINDOW);
+  render(m.overview); drawLatency(); drawFlow();
+};
+addEventListener("resize", () => { drawLatency(); drawFlow(); });
+</script>
+</body>
+</html>

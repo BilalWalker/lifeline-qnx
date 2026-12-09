@@ -22,7 +22,7 @@ lifeline = "lifeline.cli:main"
 include = ["lifeline*"]
 
 [tool.setuptools.package-data]
-lifeline = ["dashboard/*.html"]
+lifeline = ["web/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

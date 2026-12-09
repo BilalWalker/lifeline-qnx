@@ -8,6 +8,7 @@
   lifeline check FILE                  CI gate: exit 1 if a timing contract fails
   lifeline set KEY VALUE               change a knob (fixed_priority, telemetry_burst_us, ...)
   lifeline kill|hang|restart COMP      fault injection / recovery
+  lifeline dashboard [--port 8077]     live web dashboard
   lifeline mcp                         MCP server (stdio) for Claude and other AI clients
   lifeline demo                        the whole story, narrated, end to end
 
@@ -207,6 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("set"); p.add_argument("key"); p.add_argument("value", type=float)
     for verb in ("kill", "hang", "restart"):
         p = sub.add_parser(verb); p.add_argument("comp")
+    p = sub.add_parser("dashboard"); p.add_argument("--port", type=int, default=8077); p.add_argument("--host", default="127.0.0.1")
     sub.add_parser("mcp")
     p = sub.add_parser("demo"); p.add_argument("--pause", type=float, default=2.0)
     args = ap.parse_args(argv)
@@ -228,6 +230,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "mcp":
         from .mcp_server import main as mcp_main
         mcp_main()
+        return 0
+    if args.cmd == "dashboard":
+        from .dashboard import serve
+        serve(args.host, args.port, args.contracts)
         return 0
 
     a = Agent()
