@@ -94,6 +94,10 @@ make -C target TARGET=qnx          # → target/build/qnx-x86_64/bin
 
 Deploying, booting the QEMU image and running it: **[docs/SETUP.md](docs/SETUP.md)**.
 
+New to QNX message passing? **[docs/CODELAB.md](docs/CODELAB.md)** is a
+60-minute codelab: write a 200-line program, cause a priority inversion with
+`_NTO_CHF_FIXED_PRIORITY`, catch it with `pidin` and a kernel trace, and fix it.
+
 On QNX the components use the real primitives: `name_attach` channels,
 `MsgSend`/`MsgReceive`/`MsgReply`, `MsgSendPulse` heartbeats,
 timer pulses for the 100 Hz loop, a `/dev/pump` **resource manager**,
@@ -124,7 +128,8 @@ Tools: `system_overview`, `list_threads`, `read_logs`, `list_incidents`,
 | `contracts.toml` | Timing contracts, read by the guardian (C) and the analyzer (Python) |
 | `docker/` | Virtual target |
 | `scripts/` | Smoke test, fixture capture, dev helpers |
-| `docs/` | Architecture, QNX setup |
+| `codelab/` | The codelab's program (`inversion.c`) and trace helper (`timeline.awk`) |
+| `docs/` | Architecture, QNX setup, codelab |
 
 Tests: `make -C target tests` + `test_ipc` (round trip, priority
 inheritance, down-float, fixed priority, pulses, flight recorder),
