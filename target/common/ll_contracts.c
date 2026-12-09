@@ -27,7 +27,7 @@ static char *trim(char *s)
 int ll_contracts_load(ll_state_t *st, const char *path)
 {
     set_default(&st->contract[LL_K_DOSE_CYCLE], "dose_cycle", 2000, 0);
-    set_default(&st->contract[LL_K_DOSE_PERIOD], "dose_period", 1000, 10000);
+    set_default(&st->contract[LL_K_DOSE_PERIOD], "dose_period", 2000, 10000);
     set_default(&st->contract[LL_K_RESTART], "restart", 50000, 0);
     set_default(&st->contract[LL_K_HEARTBEAT], "heartbeat", 150000, 0);
 
