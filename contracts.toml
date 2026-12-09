@@ -1,0 +1,26 @@
+# Lifeline timing contracts.
+#
+# Read by the on-target guardian (online checks every 100 ms) and by the
+# host analyzer (`lifeline check`, deep checks on traces and in CI).
+# The guardian understands only the simple `key = number` subset used here.
+
+[dose_cycle]
+# One control cycle: sensor read + control law + pump write.
+description = "Dose cycle completes within 2 ms"
+max_us = 2000
+
+[dose_period]
+# The 100 Hz control loop must start on time.
+description = "Dose loop runs every 10 ms with at most 1 ms jitter"
+period_us = 10000
+max_jitter_us = 1000
+
+[restart]
+# A crashed component must be running again within 50 ms.
+description = "Crashed component restarted within 50 ms"
+max_us = 50000
+
+[heartbeat]
+# A component that stops sending heartbeats is declared hung.
+description = "Heartbeat at least every 150 ms"
+max_gap_us = 150000
