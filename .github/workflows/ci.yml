@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  target:
+    name: target (Linux shim) — build, IPC tests, smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test in gcc:14 with SCHED_FIFO
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src --cap-add SYS_NICE --ulimit rtprio=99 gcc:14 sh -c '
+            apt-get update -qq >/dev/null && apt-get install -y -qq procps >/dev/null &&
+            make -C target -s all tests &&
+            ./target/build/linux-x86_64/bin/test_ipc &&
+            sh scripts/smoke.sh'
+
+  host:
+    name: host — analyzer tests and timing-contract gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "host[dev]"
+      - run: pytest -q host/tests
+      - name: Contract gate passes a healthy capture
+        run: lifeline check host/tests/fixtures/healthy.flight.json
+      - name: Contract gate catches the inversion capture
+        run: |
+          if lifeline check host/tests/fixtures/inversion.events.jsonl; then
+            echo "expected the inversion capture to fail its contracts"; exit 1
+          fi
+
+  e2e:
+    name: end to end — virtual target + scripted demo
+    runs-on: ubuntu-latest
+    needs: [target, host]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e host
+      - run: docker build -f docker/Dockerfile -t lifeline-target .
+      - run: docker run -d --name lifeline -p 7777:7777 --cap-add SYS_NICE --ulimit rtprio=99 lifeline-target
+      - run: sleep 4 && lifeline status
+      - name: Inject the inversion, find it, fix it, prove it
+        run: lifeline demo --pause 0
+      - if: failure()
+        run: docker logs lifeline | tail -100
