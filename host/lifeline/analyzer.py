@@ -410,6 +410,23 @@ def summarize(trace: Trace, late: list[CycleReport], contracts: Contracts) -> li
                 fixes=[{"action": "design", "what": f"Lower {intr} below {client}, or pin it to another CPU.",
                         "why": "The dose loop must be the highest-priority work on its CPU."}],
                 cycles=[r.seq for r in reps], numbers=numbers))
+        elif verdict == "slow_service" and len(reps) <= 2:
+            # one or two isolated stalls with nothing else runnable on the
+            # system: the CPU was taken from outside (hypervisor, host,
+            # SMI), not by anything Lifeline controls
+            findings.append(Finding(
+                kind="transient_stall", severity="low",
+                title=f"Isolated stall while {server} served {client}",
+                summary=(f"{server} was running at prio {numbers.get('server_prio_while_serving', '?')} "
+                         f"with no competing thread, yet one request took {call.service_us:.0f} us. "
+                         f"Nothing in the system was runnable instead, so the CPU was taken from "
+                         f"outside it: on a virtual target this is host or hypervisor steal time. "
+                         f"Recurring stalls on real hardware point to SMIs or a driver problem."),
+                evidence=evidence,
+                fixes=[{"action": "design", "what": "On virtual targets, pin the VM's vCPUs or raise "
+                        "the budget; on hardware, check for SMIs and interrupt load.",
+                        "why": "The stall is outside Lifeline's control."}],
+                cycles=[r.seq for r in reps], numbers=numbers))
         elif verdict == "slow_service":
             findings.append(Finding(
                 kind="slow_service", severity="high",
