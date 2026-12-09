@@ -102,6 +102,44 @@ lifeline dashboard
 claude mcp add lifeline -e LIFELINE_TARGET=$QNX:7777 -- lifeline mcp
 ```
 
+### From Windows (VM inside WSL2)
+
+The QEMU bridge lives inside WSL2, so Windows programs cannot reach `$QNX`
+directly. Run the host tools inside WSL; Ubuntu 24.04 wants them in a venv:
+
+```sh
+python3 -m venv ~/llvenv
+~/llvenv/bin/pip install -e "host[mcp]"
+```
+
+- **Dashboard:** start it in WSL
+  (`~/llvenv/bin/lifeline --target $QNX:7777 dashboard`) and open
+  `http://localhost:8077` in the Windows browser; WSL2 forwards localhost.
+- **Claude Code / Claude Desktop on Windows:** let the MCP client start the
+  server through `wsl`. Use the full path, since `~` is not expanded:
+
+  ```powershell
+  claude mcp add lifeline -- wsl -d Ubuntu-24.04 -- env LIFELINE_TARGET=172.31.1.41:7777 /home/<you>/llvenv/bin/lifeline mcp
+  ```
+
+  or in `claude_desktop_config.json`:
+
+  ```json
+  {
+    "mcpServers": {
+      "lifeline": {
+        "command": "wsl",
+        "args": ["-d", "Ubuntu-24.04", "--", "env", "LIFELINE_TARGET=172.31.1.41:7777",
+                 "/home/<you>/llvenv/bin/lifeline", "mcp"]
+      }
+    }
+  }
+  ```
+
+Both verified: the browser on Windows drove the dashboard against QNX, and
+an MCP client on Windows started the server this way and listed all 11
+tools.
+
 ## 5. Checks on QNX
 
 All of these passed on QNX 8.0.0 x86_64 under QEMU/KVM:
