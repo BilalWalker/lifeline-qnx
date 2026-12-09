@@ -127,7 +127,7 @@ Tools: `system_overview`, `list_threads`, `read_logs`, `list_incidents`,
 | `host/` | Python package `lifeline`: analyzer, traceprinter parser, CLI, MCP server, dashboard |
 | `contracts.toml` | Timing contracts, read by the guardian (C) and the analyzer (Python) |
 | `docker/` | Virtual target |
-| `scripts/` | Smoke test, fixture capture, dev helpers |
+| `scripts/` | Smoke test, fixture capture, dev helpers; `qnx/vm.sh` and `qnx/deploy.sh` boot a QNX 8.0 QEMU target and deploy to it |
 | `codelab/` | The codelab's program (`inversion.c`) and trace helper (`timeline.awk`) |
 | `docs/` | Architecture, QNX setup, codelab |
 
