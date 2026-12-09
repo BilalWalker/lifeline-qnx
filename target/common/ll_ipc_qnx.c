@@ -97,7 +97,9 @@ int ll_receive(ll_server_t *s, void *buf, size_t len, ll_rcvinfo_t *info, int ti
             info->is_pulse = 1;
             info->pulse_code = rx.pulse.code;
             info->pulse_value = rx.pulse.value.sival_int;
-            info->prio = rx.pulse.priority;
+            /* QNX 8's struct _pulse carries no priority; the receive info
+             * does (the pulse was queued at the sender's priority) */
+            info->prio = mi.priority;
             return 0;
         }
 
@@ -116,7 +118,7 @@ int ll_receive(ll_server_t *s, void *buf, size_t len, ll_rcvinfo_t *info, int ti
         info->pid = mi.pid;
         info->tid = mi.tid;
         info->prio = mi.priority;
-        size_t n = mi.msglen < len ? mi.msglen : len;
+        size_t n = (size_t)mi.msglen < len ? (size_t)mi.msglen : len;
         memcpy(buf, &rx, n < sizeof(rx) ? n : sizeof(rx));
         s->cur_pid = mi.pid;
         s->cur_tid = mi.tid;

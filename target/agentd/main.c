@@ -290,8 +290,6 @@ static const char *qnx_state(int s)
     case STATE_SEND: return "SEND";
     case STATE_RECEIVE: return "RECEIVE";
     case STATE_REPLY: return "REPLY";
-    case STATE_STACK: return "STACK";
-    case STATE_WAITTHREAD: return "WAITTHREAD";
     case STATE_WAITPAGE: return "WAITPAGE";
     case STATE_SIGSUSPEND: return "SIGSUSPEND";
     case STATE_SIGWAITINFO: return "SIGWAITINFO";

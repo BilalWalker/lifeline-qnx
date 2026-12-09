@@ -124,18 +124,20 @@ static int io_read(resmgr_context_t *ctp, io_read_t *msg, RESMGR_OCB_T *ocb)
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE)
         return ENOSYS;
 
+    /* RESMGR_OCB_T is void unless overridden; we use the default OCB */
+    iofunc_ocb_t *o = (iofunc_ocb_t *)ocb;
     static char text[160];
-    if (ocb->offset == 0)
+    if (o->offset == 0)
         status_text(text, sizeof(text));
     size_t len = strlen(text);
-    size_t off = (size_t)ocb->offset;
+    size_t off = (size_t)o->offset;
     size_t nbytes = off < len ? len - off : 0;
     if (nbytes > _IO_READ_GET_NBYTES(msg))
         nbytes = _IO_READ_GET_NBYTES(msg);
     if (nbytes) {
         SETIOV(ctp->iov, text + off, nbytes);
         _IO_SET_READ_NBYTES(ctp, nbytes);
-        ocb->offset += nbytes;
+        o->offset += nbytes;
         return _RESMGR_NPARTS(1);
     }
     _IO_SET_READ_NBYTES(ctp, 0);
