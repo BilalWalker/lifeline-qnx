@@ -100,7 +100,7 @@ const $ = id => document.getElementById(id);
 const WINDOW = 1000;                 // cycles kept (10 s at 100 Hz)
 let cycles = [], budget = 2000, lastIncidents = -1, prescribed = 120;
 
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3500); }
+function toast(msg, onclick) { const t = $("toast"); t.textContent = msg; t.onclick = onclick || null; t.style.cursor = onclick ? "pointer" : ""; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => { t.classList.remove("show"); t.onclick = null; }, onclick ? 6000 : 3500); }
 
 function fit(c) {
   const r = devicePixelRatio || 1, h = +c.dataset.h, w = c.clientWidth;
@@ -150,7 +150,7 @@ function render(ov) {
     pid ${c.pid} · prio ${c.prio}<br>restarts ${c.restarts} · hangs ${c.hangs}<br><span class="dim">hb ${Math.round(c.heartbeat_age_ms)} ms ago</span></div>`).join("");
   const s = ov.last_1s;
   if (s) $("stats").innerHTML = `<span>p50 <b>${s.latency_p50_us}</b> µs</span><span>p99 <b>${s.latency_p99_us}</b> µs</span><span>max <b class="${s.latency_max_us > budget ? "bad" : ""}">${s.latency_max_us}</b> µs</span><span>jitter <b>${s.jitter_max_us}</b> µs</span><span>${s.cycles} cycles/s</span>`;
-  if (ov.incidents_total !== lastIncidents) { if (lastIncidents >= 0 && ov.incidents_total > lastIncidents) toast("⚠ " + ov.last_incident + " recorded — click it to investigate"); lastIncidents = ov.incidents_total; loadIncidents(); }
+  if (ov.incidents_total !== lastIncidents) { if (lastIncidents >= 0 && ov.incidents_total > lastIncidents) { const id = ov.last_incident; toast("⚠ " + id + " recorded — click to investigate", () => investigate(id)); } lastIncidents = ov.incidents_total; loadIncidents(); }
 }
 
 async function loadIncidents() {
