@@ -102,6 +102,8 @@ static int g_pumpfd = -1;
 
 static int pump_open(void)
 {
+    if (g_pumpfd >= 0)
+        close(g_pumpfd); /* driver restarted: drop the stale connection */
     g_pumpfd = open(LL_DEV_PUMP, O_WRONLY);
     return g_pumpfd;
 }
@@ -123,6 +125,8 @@ static int g_pumpcoid = -1;
 
 static int pump_open(void)
 {
+    if (g_pumpcoid > 0)
+        ll_disconnect(g_pumpcoid); /* driver restarted: drop the stale connection */
     g_pumpcoid = ll_connect(LL_SVC_PUMP);
     return g_pumpcoid;
 }
