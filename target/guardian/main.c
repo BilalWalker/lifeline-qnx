@@ -34,6 +34,10 @@ extern char **environ;
 static ll_state_t *st;
 static char g_bindir[256];
 static int g_ktrace; /* capture a kernel trace with each incident (QNX) */
+/* Planned restarts (control requests) open a short maintenance window in
+ * which dose-cycle contracts are not judged: the reconnect is expected. */
+static uint64_t g_maint_until_ns;
+#define MAINT_NS 800000000ull
 
 typedef struct {
     int requested_restart; /* death was asked for: do not count as a crash */
@@ -122,6 +126,8 @@ static void kill_comp(int idx, int requested)
     ll_comp_t *c = &st->comp[idx];
     if (c->pid > 0) {
         g_ctl[idx].requested_restart = requested;
+        if (requested)
+            g_maint_until_ns = ll_now_ns() + MAINT_NS;
         kill(c->pid, SIGKILL);
     }
 }
@@ -240,7 +246,7 @@ static void check_contracts(void)
     uint64_t settle_ns = st->comp[LL_COMP_DOSER].started_ns + 1000000000ull;
     for (uint64_t i = g_seen_cycle; i < head; i++) {
         ll_cycle_t *cy = &st->cycles[i % LL_CYCLES];
-        if (cy->t_start_ns < settle_ns)
+        if (cy->t_start_ns < settle_ns || cy->t_start_ns < g_maint_until_ns)
             continue;
         uint32_t lat = cy->latency_ns / 1000;
         int64_t dev = (int64_t)cy->period_ns / 1000 - (int64_t)kp->nominal_us;
@@ -374,6 +380,9 @@ static void handle_ctrl(ll_server_t *srv, int rcvid, ll_ctrl_t *m)
     case LL_CTRL_SET: {
         int v = (int)m->value;
         if (!strcmp(m->key, "fixed_priority")) {
+            if ((v ? 1 : 0) == st->cfg_fixed_priority)
+                return reply_text(srv, rcvid, 1, "priority inheritance already %s",
+                                  v ? "OFF" : "ON");
             st->cfg_fixed_priority = v ? 1 : 0;
             kill_comp(LL_COMP_PUMPDRV, 1); /* channel flags are set at creation */
             return reply_text(srv, rcvid, 1,
