@@ -30,7 +30,7 @@ OUT := build/$(TARGET)-$(ARCH)
 BIN := $(OUT)/bin
 
 COMMON_SRC := common/ll_common.c common/ll_trace.c common/ll_state.c \
-              common/ll_contracts.c $(IPC_SRC)
+              common/ll_contracts.c common/ll_hb.c $(IPC_SRC)
 COMMON_OBJ := $(patsubst %.c,$(OUT)/%.o,$(COMMON_SRC))
 
 PROGS := sensor pumpdrv doser telemetry guardian agentd
