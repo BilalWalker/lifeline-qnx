@@ -8,6 +8,11 @@
 # One control cycle: sensor read + control law + pump write.
 description = "Dose cycle completes within 2 ms"
 max_us = 2000
+# Open an incident (kernel trace + flight-recorder snapshot) after this many
+# late cycles within one second. Every late cycle is still counted as a
+# violation. 2 keeps a lone stall (on QEMU: host steal) from becoming an
+# incident; a real inversion misses ~20 cycles a second. 1 = every miss.
+incident_after = 2
 
 [dose_period]
 # The 100 Hz control loop must start on time. 3 ms is sized for virtualised
@@ -15,6 +20,7 @@ max_us = 2000
 description = "Dose loop runs every 10 ms with at most 3 ms jitter"
 period_us = 10000
 max_jitter_us = 3000
+incident_after = 2
 
 [restart]
 # A crashed component must be running again within 50 ms.

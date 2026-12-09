@@ -298,7 +298,7 @@ static void check_contracts(void)
 
     ll_contract_t *kc = &st->contract[LL_K_DOSE_CYCLE];
     ll_contract_t *kp = &st->contract[LL_K_DOSE_PERIOD];
-    uint32_t worst_lat = 0, worst_jit = 0;
+    uint32_t worst_lat = 0, worst_jit = 0, late_lat = 0, late_jit = 0;
     uint64_t lat_seq = 0, jit_seq = 0, lat_t = 0, jit_t = 0;
     /* ignore the first second after a doser (re)start: connections, page
      * faults and the restart gap itself are not steady-state timing */
@@ -310,6 +310,8 @@ static void check_contracts(void)
         uint32_t lat = cy->latency_ns / 1000;
         int64_t dev = (int64_t)cy->period_ns / 1000 - (int64_t)kp->nominal_us;
         uint32_t jit = (uint32_t)(dev < 0 ? -dev : dev);
+        late_lat += lat > kc->limit_us;
+        late_jit += jit > kp->limit_us;
         if (lat > worst_lat) {
             worst_lat = lat;
             lat_seq = cy->seq;
@@ -325,29 +327,39 @@ static void check_contracts(void)
 
     /* ok/worst describe the last second (10 checks), so a dashboard or the
      * AI sees a steady verdict instead of one that flickers every 100 ms */
-    static uint32_t win_lat[10], win_jit[10];
+    static uint32_t win_lat[10], win_jit[10], win_late_lat[10], win_late_jit[10];
     static unsigned win_i;
     win_lat[win_i % 10] = worst_lat;
     win_jit[win_i % 10] = worst_jit;
+    win_late_lat[win_i % 10] = late_lat;
+    win_late_jit[win_i % 10] = late_jit;
     win_i++;
-    uint32_t w1_lat = 0, w1_jit = 0;
+    uint32_t w1_lat = 0, w1_jit = 0, n1_lat = 0, n1_jit = 0;
     for (int i = 0; i < 10; i++) {
         if (win_lat[i] > w1_lat)
             w1_lat = win_lat[i];
         if (win_jit[i] > w1_jit)
             w1_jit = win_jit[i];
+        n1_lat += win_late_lat[i];
+        n1_jit += win_late_jit[i];
     }
     kc->worst_us = w1_lat;
     kp->worst_us = w1_jit;
     kc->ok = w1_lat <= kc->limit_us;
     kp->ok = w1_jit <= kp->limit_us;
+    /* Every late cycle counts as a violation. An incident (kernel trace,
+     * flight-recorder snapshot) opens only once the contract has been
+     * missed incident_after times within the last second: a lone miss is
+     * recorded and shown, a pattern is investigated. */
     if (worst_lat > kc->limit_us) {
         kc->violations++;
-        open_incident(LL_K_DOSE_CYCLE, worst_lat, lat_seq, lat_t);
+        if (n1_lat >= kc->incident_after)
+            open_incident(LL_K_DOSE_CYCLE, worst_lat, lat_seq, lat_t);
     }
     if (worst_jit > kp->limit_us) {
         kp->violations++;
-        open_incident(LL_K_DOSE_PERIOD, worst_jit, jit_seq, jit_t);
+        if (n1_jit >= kp->incident_after)
+            open_incident(LL_K_DOSE_PERIOD, worst_jit, jit_seq, jit_t);
     }
 }
 

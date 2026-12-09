@@ -220,9 +220,9 @@ static void op_overview(sb_t *b)
         ll_contract_t *k = &st->contract[i];
         sb_printf(b,
                   "%s{\"name\":\"%s\",\"ok\":%s,\"limit_us\":%u,\"nominal_us\":%u,"
-                  "\"worst_us\":%u,\"violations\":%llu}",
+                  "\"worst_us\":%u,\"violations\":%llu,\"incident_after\":%u}",
                   i ? "," : "", k->name, k->ok ? "true" : "false", k->limit_us, k->nominal_us,
-                  k->worst_us, (unsigned long long)k->violations);
+                  k->worst_us, (unsigned long long)k->violations, k->incident_after);
     }
     sb_printf(b, "],\"incidents_total\":%llu,\"last_incident\":",
               (unsigned long long)st->incidents_total);

@@ -12,6 +12,7 @@ static void set_default(ll_contract_t *c, const char *name, uint32_t limit, uint
     c->limit_us = limit;
     c->nominal_us = nominal;
     c->ok = 1;
+    c->incident_after = 1;
 }
 
 static char *trim(char *s)
@@ -69,6 +70,9 @@ int ll_contracts_load(ll_state_t *st, const char *path)
                 n++;
             } else if (!strcmp(key, "period_us")) {
                 c->nominal_us = (uint32_t)v;
+                n++;
+            } else if (!strcmp(key, "incident_after")) {
+                c->incident_after = v > 0 ? (uint32_t)v : 1;
                 n++;
             }
         }

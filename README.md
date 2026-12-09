@@ -21,7 +21,9 @@ Lifeline makes timing a first-class, checked property of the system:
 2. **Flight recorder** — every component logs message-passing events
    (MsgSend / MsgReceive / MsgReply, priority changes, hardware transfers)
    into a lock-free shared-memory ring, mirrored into the QNX kernel trace.
-   A broken contract freezes the window around it into an incident.
+   Every miss is counted; a contract missed repeatedly (by default twice
+   within a second, `incident_after`) freezes the window around it into an
+   incident with a kernel trace.
 3. **Analyzer** — rebuilds each dose cycle's MsgSend chain, checks at which
    priority every server ran, and asks *who held the CPU* while the client
    waited. It names the bug with numbers:

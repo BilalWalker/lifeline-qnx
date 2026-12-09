@@ -107,6 +107,7 @@ typedef struct {
     uint64_t violations;
     uint32_t worst_us;      /* worst measurement in the last window */
     uint64_t last_violation_ns;
+    uint32_t incident_after; /* late cycles within 1 s that open an incident */
 } ll_contract_t;
 
 typedef struct {
@@ -149,7 +150,7 @@ typedef struct {
 } ll_state_t;
 
 #define LL_STATE_MAGIC 0x4c4c5354u /* "LLST" */
-#define LL_STATE_VERSION 4
+#define LL_STATE_VERSION 5
 
 /* Map /lifeline_state. create=1 only in the guardian. NULL on failure. */
 ll_state_t *ll_state_open(int create);
