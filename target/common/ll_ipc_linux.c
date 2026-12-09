@@ -241,8 +241,9 @@ int ll_reply(ll_server_t *s, int rcvid, int status, const void *buf, size_t len)
     if (s->boosted) {
         /* drop back to our own priority, like the QNX kernel does on reply */
         int old = ll_get_self_prio();
-        ll_set_self_prio(s->base_prio);
+        /* record first: dropping priority can get us preempted at once */
         ll_trace(LL_EV_PRIO, "unboost", old, s->base_prio);
+        ll_set_self_prio(s->base_prio);
         s->boosted = 0;
     }
     return rc;
