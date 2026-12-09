@@ -1,5 +1,5 @@
 /*
- * Lifeline — common helpers shared by every target component:
+ * Lifeline - common helpers shared by every target component:
  * time, scheduling (priority, CPU pinning), logging, run directory.
  */
 #ifndef LL_COMMON_H
