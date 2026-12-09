@@ -18,6 +18,7 @@
 #include "ll_trace.h"
 #include "lifeline.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <libgen.h>
@@ -193,19 +194,69 @@ static void open_incident(int k, uint32_t measured_us, uint64_t seq, uint64_t t_
 #endif
 }
 
+/* Incident retention. Every incident keeps a JSON summary and the flight
+ * recorder; the kernel trace (~2 MB each) only for the newest few. Without a
+ * bound, a fault that recurs for an hour fills the target's storage. */
+#define KEEP_INCIDENTS 50
+#define KEEP_KTRACES   10
+
+static void prune_incidents(unsigned long long newest)
+{
+    char dir[320];
+    snprintf(dir, sizeof(dir), "%s/incidents", ll_rundir());
+    DIR *d = opendir(dir);
+    if (!d)
+        return;
+    struct dirent *de;
+    while ((de = readdir(d))) {
+        unsigned long long n;
+        int len = 0;
+        if (sscanf(de->d_name, "INC-%llu%n", &n, &len) != 1 || n > newest)
+            continue;
+        const char *ext = de->d_name + len;
+        int is_kev = strcmp(ext, ".kev") == 0;
+        if (newest - n < (is_kev ? KEEP_KTRACES : KEEP_INCIDENTS))
+            continue;
+        char path[600];
+        snprintf(path, sizeof(path), "%s/%s", dir, de->d_name);
+        unlink(path);
+    }
+    closedir(d);
+}
+
+/* Write to <path>.tmp and rename, so readers never see a partial file. */
+static FILE *open_atomic(const char *path, char *tmp, size_t tmplen)
+{
+    snprintf(tmp, tmplen, "%s.tmp", path);
+    return fopen(tmp, "w");
+}
+
+static void close_atomic(FILE *f, const char *tmp, const char *path)
+{
+    int bad = ferror(f);
+    if (fclose(f) != 0 || bad) {
+        unlink(tmp);
+        ll_log("cannot write %s (storage full?)", path);
+        return;
+    }
+    rename(tmp, path);
+}
+
 static void finish_incident(void)
 {
+    char tmp[340];
     ll_contract_t *c = &st->contract[g_pend.contract];
     char path[320];
     snprintf(path, sizeof(path), "%s/incidents/%s.events.jsonl", ll_rundir(), g_pend.id);
-    FILE *f = fopen(path, "w");
+    prune_incidents(st->incidents_total);
+    FILE *f = open_atomic(path, tmp, sizeof(tmp));
     int n = 0;
     if (f) {
         n = ll_trace_dump_jsonl(f, g_pend.trigger_ns - 400000000ull);
-        fclose(f);
+        close_atomic(f, tmp, path);
     }
     snprintf(path, sizeof(path), "%s/incidents/%s.json", ll_rundir(), g_pend.id);
-    f = fopen(path, "w");
+    f = open_atomic(path, tmp, sizeof(tmp));
     if (f) {
         fprintf(f, "{\"id\":\"%s\",\"contract\":\"%s\",\"measured_us\":%u,\"limit_us\":%u,",
                 g_pend.id, c->name, g_pend.measured_us, c->limit_us);
@@ -221,7 +272,7 @@ static void finish_incident(void)
         fprintf(f, ",\"flight_events\":%d,\"events_file\":\"%s.events.jsonl\",", n, g_pend.id);
         fprintf(f, "\"kernel_trace\":%s%s%s}\n", g_pend.ktrace_pid ? "\"" : "",
                 g_pend.ktrace_pid ? g_pend.id : "null", g_pend.ktrace_pid ? ".kev\"" : "");
-        fclose(f);
+        close_atomic(f, tmp, path);
     }
     ll_log("incident %s recorded: %d flight-recorder events", g_pend.id, n);
     g_pend.active = 0;
