@@ -144,6 +144,9 @@ typedef struct {
     uint64_t cycle_seq;
     char id[16];
     pid_t ktrace_pid;
+    /* configuration when the contract broke, not when the files are
+     * written: a fix applied in between must not relabel the incident */
+    int fixed_priority, telemetry_burst_us, telemetry_period_us, pump_xfer_us, sensor_occlusion;
 } pending_t;
 
 static pending_t g_pend;
@@ -175,6 +178,11 @@ static void open_incident(int k, uint32_t measured_us, uint64_t seq, uint64_t t_
     g_pend.contract = k;
     g_pend.measured_us = measured_us;
     g_pend.cycle_seq = seq;
+    g_pend.fixed_priority = st->cfg_fixed_priority;
+    g_pend.telemetry_burst_us = st->cfg_telemetry_burst_us;
+    g_pend.telemetry_period_us = st->cfg_telemetry_period_us;
+    g_pend.pump_xfer_us = st->cfg_pump_xfer_us;
+    g_pend.sensor_occlusion = st->cfg_sensor_occlusion;
     snprintf(g_pend.id, sizeof(g_pend.id), "INC-%04llu", (unsigned long long)st->incidents_total);
     snprintf(st->last_incident, sizeof(st->last_incident), "%s", g_pend.id);
     ll_trace(LL_EV_INCIDENT, c->name, measured_us, c->limit_us);
@@ -266,8 +274,8 @@ static void finish_incident(void)
         fprintf(f,
                 "\"config\":{\"fixed_priority\":%d,\"telemetry_burst_us\":%d,"
                 "\"telemetry_period_us\":%d,\"pump_xfer_us\":%d,\"sensor_occlusion\":%d},",
-                st->cfg_fixed_priority, st->cfg_telemetry_burst_us, st->cfg_telemetry_period_us,
-                st->cfg_pump_xfer_us, st->cfg_sensor_occlusion);
+                g_pend.fixed_priority, g_pend.telemetry_burst_us, g_pend.telemetry_period_us,
+                g_pend.pump_xfer_us, g_pend.sensor_occlusion);
         json_comps(f);
         fprintf(f, ",\"flight_events\":%d,\"events_file\":\"%s.events.jsonl\",", n, g_pend.id);
         fprintf(f, "\"kernel_trace\":%s%s%s}\n", g_pend.ktrace_pid ? "\"" : "",
