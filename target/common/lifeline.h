@@ -113,6 +113,7 @@ typedef struct {
     uint32_t magic;
     uint32_t version;
     uint64_t boot_ns;
+    int32_t guardian_pid;
 
     /* --- checkpoint: survives doser restarts (bumpless restart) --- */
     double prescribed_ml_h;
@@ -148,7 +149,7 @@ typedef struct {
 } ll_state_t;
 
 #define LL_STATE_MAGIC 0x4c4c5354u /* "LLST" */
-#define LL_STATE_VERSION 3
+#define LL_STATE_VERSION 4
 
 /* Map /lifeline_state. create=1 only in the guardian. NULL on failure. */
 ll_state_t *ll_state_open(int create);
