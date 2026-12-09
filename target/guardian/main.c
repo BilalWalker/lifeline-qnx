@@ -264,22 +264,31 @@ static void check_contracts(void)
     }
     g_seen_cycle = head;
 
-    kc->worst_us = worst_lat;
-    kp->worst_us = worst_jit;
+    /* ok/worst describe the last second (10 checks), so a dashboard or the
+     * AI sees a steady verdict instead of one that flickers every 100 ms */
+    static uint32_t win_lat[10], win_jit[10];
+    static unsigned win_i;
+    win_lat[win_i % 10] = worst_lat;
+    win_jit[win_i % 10] = worst_jit;
+    win_i++;
+    uint32_t w1_lat = 0, w1_jit = 0;
+    for (int i = 0; i < 10; i++) {
+        if (win_lat[i] > w1_lat)
+            w1_lat = win_lat[i];
+        if (win_jit[i] > w1_jit)
+            w1_jit = win_jit[i];
+    }
+    kc->worst_us = w1_lat;
+    kp->worst_us = w1_jit;
+    kc->ok = w1_lat <= kc->limit_us;
+    kp->ok = w1_jit <= kp->limit_us;
     if (worst_lat > kc->limit_us) {
-        kc->ok = 0;
         kc->violations++;
         open_incident(LL_K_DOSE_CYCLE, worst_lat, lat_seq, lat_t);
-    } else {
-        kc->ok = 1;
     }
-    /* the first cycle after a doser restart has no meaningful period */
     if (worst_jit > kp->limit_us) {
-        kp->ok = 0;
         kp->violations++;
         open_incident(LL_K_DOSE_PERIOD, worst_jit, jit_seq, jit_t);
-    } else {
-        kp->ok = 1;
     }
 }
 
