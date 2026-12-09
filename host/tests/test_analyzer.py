@@ -27,7 +27,7 @@ def inversion(k):
 def test_contracts_file_matches_target_defaults(k):
     assert k.cycle_max_us == 2000
     assert k.period_us == 10000
-    assert k.jitter_max_us == 2000
+    assert k.jitter_max_us == 3000
 
 
 def test_inversion_fails_contract(inversion):

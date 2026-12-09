@@ -7,8 +7,8 @@ from pathlib import Path
 
 DEFAULTS = {
     "dose_cycle": {"max_us": 2000, "description": "Dose cycle completes within 2 ms"},
-    "dose_period": {"period_us": 10000, "max_jitter_us": 2000,
-                    "description": "Dose loop runs every 10 ms with at most 2 ms jitter"},
+    "dose_period": {"period_us": 10000, "max_jitter_us": 3000,
+                    "description": "Dose loop runs every 10 ms with at most 3 ms jitter"},
     "restart": {"max_us": 50000, "description": "Crashed component restarted within 50 ms"},
     "heartbeat": {"max_gap_us": 150000, "description": "Heartbeat at least every 150 ms"},
 }

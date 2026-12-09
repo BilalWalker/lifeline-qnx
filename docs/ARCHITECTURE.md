@@ -101,7 +101,7 @@ max_us = 2000
 
 [dose_period]           # 100 Hz loop
 period_us = 10000
-max_jitter_us = 2000
+max_jitter_us = 3000
 
 [restart]               # guardian restart of a crashed component
 max_us = 50000
