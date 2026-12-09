@@ -36,8 +36,9 @@
   th { color: var(--dim); font-weight: 500; }
   .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .dim { color: var(--dim); }
   .comp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 12px var(--mono); }
-  .card .n { font: 600 14px system-ui; display: flex; justify-content: space-between; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 11px var(--mono); line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .n { font: 600 14px system-ui; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px; }
+  .card .p { font: 12px var(--mono); color: var(--dim); }
   .card.down { border-color: var(--bad); }
   .faults { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   button { background: #1a2330; color: var(--text); border: 1px solid #2a3949; border-radius: 7px; padding: 8px 10px; font: 600 12px system-ui; cursor: pointer; }
@@ -146,8 +147,8 @@ function render(ov) {
   const kc = ov.contracts.find(k => k.name === "dose_cycle"); if (kc) { budget = kc.limit_us; $("budget").textContent = budget; }
   $("contracts").innerHTML = "<tr><th></th><th>contract</th><th>limit</th><th>worst</th><th>viol.</th></tr>" + ov.contracts.map(k =>
     `<tr><td class="${k.ok ? "ok" : "bad"}">${k.ok ? "PASS" : "FAIL"}</td><td>${k.name}</td><td>${k.limit_us}</td><td>${k.worst_us}</td><td>${k.violations}</td></tr>`).join("");
-  $("comps").innerHTML = ov.components.map(c => `<div class="card ${c.state === "running" ? "" : "down"}"><div class="n">${c.name}<span class="${c.state === "running" ? "ok" : "bad"}">●</span></div>
-    pid ${c.pid} · prio ${c.prio}<br>restarts ${c.restarts} · hangs ${c.hangs}<br><span class="dim">hb ${Math.round(c.heartbeat_age_ms)} ms ago</span></div>`).join("");
+  $("comps").innerHTML = ov.components.map(c => `<div class="card ${c.state === "running" ? "" : "down"}"><div class="n"><span>${c.name}</span><span class="p">prio ${c.prio} <span class="${c.state === "running" ? "ok" : "bad"}">●</span></span></div>
+    pid ${c.pid}<br>restarts ${c.restarts} · hangs ${c.hangs}<br><span class="dim">hb ${Math.round(c.heartbeat_age_ms)} ms ago</span></div>`).join("");
   const s = ov.last_1s;
   if (s) $("stats").innerHTML = `<span>p50 <b>${s.latency_p50_us}</b> µs</span><span>p99 <b>${s.latency_p99_us}</b> µs</span><span>max <b class="${s.latency_max_us > budget ? "bad" : ""}">${s.latency_max_us}</b> µs</span><span>jitter <b>${s.jitter_max_us}</b> µs</span><span>${s.cycles} cycles/s</span>`;
   if (ov.incidents_total !== lastIncidents) { if (lastIncidents >= 0 && ov.incidents_total > lastIncidents) { const id = ov.last_incident; toast("⚠ " + id + " recorded — click to investigate", () => investigate(id)); } lastIncidents = ov.incidents_total; loadIncidents(); }
