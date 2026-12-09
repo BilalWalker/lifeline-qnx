@@ -463,8 +463,16 @@ def timeline(trace: Trace, rep: CycleReport, before_us: int = 3000) -> list[str]
     lines = []
     lo = rep.start - before_us * US
     keep = {"user", "send", "receive", "reply", "send_done", "state", "incident", "exit", "spawn"}
+    # kernel state changes only for the threads in the story: the client,
+    # its server, and the main interferer (not procnto or filesystem threads)
+    actors = {trace_pid_of(trace, rep)}
+    if rep.culprit_call and rep.culprit_call.server_pid:
+        actors.add(rep.culprit_call.server_pid)
+    actors.update(i.pid for i in rep.interference[:1])
     for e in trace.between(lo, rep.end + 200 * US):
         if e.kind not in keep:
+            continue
+        if e.kind == "state" and e.pid not in actors:
             continue
         if e.kind == "user" and e.name in ("burst_start", "burst_end") and \
                 e.t < lo:
@@ -482,7 +490,7 @@ def timeline(trace: Trace, rep: CycleReport, before_us: int = 3000) -> list[str]
         elif e.kind == "reply":
             what = f"MsgReply to {trace.name(e.a)}"
         elif e.kind == "state":
-            what = f"→ {e.name}"
+            what = f"[kernel] {e.name}"
         else:
             what = f"{e.kind} {e.name}"
         lines.append(f"{rel:+9.1f} us  {who:<14} {what}")

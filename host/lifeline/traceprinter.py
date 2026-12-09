@@ -15,7 +15,7 @@ Lines it does not understand are counted and skipped.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .events import Event, Trace
@@ -139,10 +139,35 @@ def parse(text: str) -> tuple[Trace, ParseStats]:
                 st.skipped += 1
             continue
 
+    events = _fill_state_prios(events)
     st.events = len(events)
     names = dict(st.process_names)
     trace = Trace(events, names, {}, source="qnx-kernel-trace")
     return trace, st
+
+
+def _fill_state_prios(events: list[Event]) -> list[Event]:
+    """QNX 8.0 THREAD events carry no priority. Lifeline's own events do
+    (each thread logs its current priority), so give every state event of a
+    Lifeline thread the priority that thread last reported, or the first one
+    it reports if the state change comes before any of its events."""
+    first: dict[tuple[int, int], int] = {}
+    for e in events:
+        if e.kind != "state" and e.prio >= 0:
+            first.setdefault((e.pid, e.tid), e.prio)
+    last: dict[tuple[int, int], int] = {}
+    out = []
+    for e in events:
+        key = (e.pid, e.tid)
+        if e.kind != "state":
+            if e.prio >= 0:
+                last[key] = e.prio
+        elif e.prio < 0:
+            p = last.get(key, first.get(key, -1))
+            if p >= 0:
+                e = replace(e, prio=p)
+        out.append(e)
+    return out
 
 
 def parse_file(path: str | Path) -> tuple[Trace, ParseStats]:

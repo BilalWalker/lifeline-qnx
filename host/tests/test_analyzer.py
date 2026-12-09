@@ -155,3 +155,27 @@ def test_traceprinter_tolerates_noise():
     tr, stats = traceprinter.parse(text)
     assert tr.events == []
     assert stats.skipped == 1
+
+# ------------------------------------------------- real QNX 8.0 kernel trace
+
+def test_real_qnx_kernel_trace_finds_inversion(k):
+    """traceprinter output captured on QNX 8.0 (x86_64 QEMU) while the pump
+    driver's channel had _NTO_CHF_FIXED_PRIORITY: the kernel's own scheduler
+    events plus Lifeline's user string events, nothing from the flight
+    recorder."""
+    import gzip
+    text = gzip.open(FX / "qnx_inversion.traceprinter.txt.gz", "rt").read()
+    tr, stats = traceprinter.parse(text)
+    assert stats.thread_events > 1000 and stats.user_events > 500
+    ov = json.loads((FX / "qnx_inversion.overview.json").read_text())
+    for c in ov["components"]:
+        tr.names[c["pid"]] = c["name"]
+    an = analyzer.analyze(tr, k)
+    assert an.source == "qnx-kernel-trace"
+    assert not an.passed and an.cycles_late >= 10
+    f = an.findings[0]
+    assert f.kind == "priority_inversion"
+    assert (f.numbers["client_prio"], f.numbers["server_prio_while_serving"],
+            f.numbers["interferer_prio"]) == (40, 10, 20)
+    ev = "\n".join(f.evidence)
+    assert "[kernel] REPLY" in ev and "[kernel] READY" in ev
