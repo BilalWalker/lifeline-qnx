@@ -22,6 +22,7 @@
   main { display: grid; grid-template-columns: 1fr 360px; gap: 14px; padding: 14px 20px; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
   .panel h2 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); font-weight: 600; }
+  .panel h2 .u { text-transform: none; letter-spacing: normal; } /* uppercase would turn µs into MS */
   .vitals { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
   .vital .v { font: 600 26px var(--mono); }
   .vital .u { color: var(--dim); font-size: 12px; margin-left: 4px; }
@@ -65,7 +66,7 @@
   <div class="left">
     <div class="panel vitals" id="vitals"></div>
     <div class="panel">
-      <h2>Dose-cycle latency · last 10 s · budget <span id="budget">2000</span> µs</h2>
+      <h2>Dose-cycle latency · last 10 s · budget <span id="budget">2000</span> <span class="u">µs</span></h2>
       <canvas id="lat" data-h="230"></canvas>
       <div class="stats" id="stats"></div>
     </div>
@@ -163,7 +164,7 @@ async function investigate(id) {
   $("analysis").hidden = false; $("atitle").textContent = "Investigating " + id + "…"; $("atext").textContent = ""; $("aactions").innerHTML = "";
   const r = await (await fetch("/api/investigate?id=" + id)).json();
   if (r.error) { $("atext").textContent = r.error; return; }
-  $("atitle").textContent = `${id} · ${r.incident.contract} · ${r.incident.measured_us} µs > ${r.incident.limit_us} µs`;
+  $("atitle").innerHTML = `${id} · ${r.incident.contract} · ${Number(r.incident.measured_us)} <span class="u">µs</span> &gt; ${Number(r.incident.limit_us)} <span class="u">µs</span>`;
   $("atext").textContent = r.text;
   const fixes = (r.analysis.findings[0] || {}).fixes || [];
   fixes.filter(f => f.action === "set").forEach(f => { const b = document.createElement("button"); b.className = "fix"; b.textContent = `apply fix: ${f.key} = ${f.value}`;
