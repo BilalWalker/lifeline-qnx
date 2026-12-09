@@ -180,7 +180,7 @@ def apply_fix(key: str, value: float, reason: str, verify_ms: int = 1500) -> dic
         a.wait_settled((1.2 if key == "fixed_priority" else 0.3) + verify_ms / 1000)
         after = a.analyze_live(verify_ms, kernel=False)
         return {
-            "ok": True, "applied": f"{key} = {value}", "target_says": result, "reason": reason,
+            "ok": True, "applied": f"{key} = {value:g}", "target_says": result, "reason": reason,
             "before": {"passed": before.passed, "late": before.cycles_late,
                        "cycles": before.cycles_total, "max_us": round(before.latency_max_us, 1)},
             "after": {"passed": after.passed, "late": after.cycles_late,
